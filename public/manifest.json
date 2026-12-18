@@ -1,0 +1,10 @@
+{
+  "name": "LiveOn",
+  "short_name": "LiveOn",
+  "description": "Acompanhe comentários, curtidas, espectadores e presentes da sua live do TikTok.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101012",
+  "theme_color": "#101012",
+  "orientation": "portrait"
+}
