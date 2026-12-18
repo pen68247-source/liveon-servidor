@@ -25,9 +25,9 @@ body.overlay-mode{background:transparent!important}
 <body class="soft-bg text-zinc-100 antialiased">
 <div id="screen-home" class="min-h-screen flex flex-col max-w-xl w-full mx-auto px-6 py-7">
   <header class="w-full">
-    <div class="flex items-center justify-between gap-3 pb-4">
-      <div class="flex items-center gap-2.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">LiveOn</h1></div>
-      <button id="btn-google" type="button" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-100"><span>Entrar</span></button>
+    <div class="flex items-center gap-2.5 pb-4">
+      <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">LiveOn</h1>
     </div>
     <div class="h-px w-full bg-zinc-800"></div>
   </header>
@@ -74,18 +74,19 @@ body.overlay-mode{background:transparent!important}
     </div>
   </header>
   <main class="flex-1 flex flex-col min-h-0">
-    <section class="flex-[0.38] min-h-[100px] flex flex-col border-b border-zinc-800/80 bg-zinc-950/35">
+    <section class="flex-[0.32] min-h-[96px] flex flex-col border-b border-zinc-800/80 bg-zinc-950/35">
       <div class="px-3 py-1.5 text-[11px] font-semibold text-zinc-400">Presentes</div>
       <div id="gifts-list" class="thin-scroll flex-1 overflow-y-auto px-3 pb-2 space-y-1.5"></div>
     </section>
-    <section class="flex-[0.62] min-h-[140px] flex flex-col">
+    <section class="flex-[0.68] min-h-[160px] flex flex-col">
       <div class="px-3 py-1.5 text-[11px] font-semibold text-zinc-400">Comentários</div>
       <div id="comments-list" class="thin-scroll flex-1 overflow-y-auto px-3 pb-3 space-y-1.5"></div>
     </section>
   </main>
 </div>
 <script>
-const p=new URLSearchParams(location.search),ov=p.get('overlay')==='1',autoU=p.get('live')||'';
+const p=new URLSearchParams(location.search),ov=p.get('overlay')==='1',KEY='liveon_active_user';
+const autoU=p.get('live')||localStorage.getItem(KEY)||'';
 const socket=io();
 let cur='',gifts=[],comments=[],gCnt=0,cCnt=0;
 const $=id=>document.getElementById(id);
@@ -100,17 +101,17 @@ function render(){
   gEl.innerHTML=gifts.length?gifts.map(g=>{const[em,cl,bg,bd]=gSt(g.giftName),who=g.handle?'@'+esc(g.handle):esc(g.name||'Usuário');const im=g.giftImage?'<img src="'+esc(g.giftImage)+'" class="w-6 h-6 object-contain shrink-0" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline\'"/><span style="display:none">'+em+'</span>':'<span class="text-base leading-none">'+em+'</span>';return'<div class="flex items-center gap-2 rounded-xl px-2.5 py-1.5" style="background:'+bg+';border:1px solid '+bd+'">'+im+'<div class="min-w-0 flex-1 text-xs leading-tight"><strong class="text-white">'+who+'</strong> enviou <strong style="color:'+cl+'">'+esc(g.giftName)+'</strong></div><strong class="text-xs shrink-0" style="color:'+cl+'">×'+(g.qty||1)+'</strong></div>';}).join(''):'<p class="text-[11px] text-zinc-500 py-3 text-center">Os presentes aparecerão aqui</p>';
   gEl.scrollTop=gEl.scrollHeight;
   const cEl=$('comments-list');
-  cEl.innerHTML=comments.length?comments.map(c=>{if(c.type==='member'){return'<div class="text-[11px] text-zinc-400 leading-snug"><span class="text-emerald-400 font-semibold">•</span> <span class="font-medium text-zinc-300">'+esc(c.name||'Alguém')+'</span>'+(c.handle?' <span class="text-zinc-500">@'+esc(c.handle)+'</span>':'')+' entrou na live</div>';}return'<div class="text-[13px] leading-snug break-words"><span class="font-bold text-rose-300">'+esc(c.name||'Usuário')+'</span>'+(c.handle?' <span class="text-xs text-zinc-400 font-normal">@'+esc(c.handle)+'</span>':'')+': <span class="text-white">'+esc(c.text||'')+'</span></div>';}).join(''):'<p class="text-[11px] text-zinc-500 py-4 text-center">As mensagens aparecerão aqui</p>';
+  cEl.innerHTML=comments.length?comments.map(c=>{if(c.type==='member'){return'<div class="text-xs text-zinc-400 leading-snug"><span class="text-emerald-400 font-semibold">•</span> <span class="font-medium text-zinc-300">'+esc(c.name||'Alguém')+'</span>'+(c.handle?' <span class="text-zinc-500">@'+esc(c.handle)+'</span>':'')+' entrou na live</div>';}return'<div class="text-[14px] leading-snug break-words"><span class="font-bold text-rose-300">'+esc(c.name||'Usuário')+'</span>'+(c.handle?' <span class="text-xs text-zinc-400 font-normal">@'+esc(c.handle)+'</span>':'')+': <span class="text-white">'+esc(c.text||'')+'</span></div>';}).join(''):'<p class="text-[11px] text-zinc-500 py-4 text-center">As mensagens aparecerão aqui</p>';
   cEl.scrollTop=cEl.scrollHeight;
 }
-function connectTo(raw){const u=String(raw||'').trim().replace(/^@+/,'').replace(/\s+/g,'');if(!u)return;cur=u;$('status-msg').textContent='Procurando @'+u+'...';socket.emit('connect_live',u);}
+function connectTo(raw){const u=String(raw||'').trim().replace(/^@+/,'').replace(/\s+/g,'');if(!u)return;cur=u;localStorage.setItem(KEY,u);$('status-msg').textContent='Procurando @'+u+'...';socket.emit('connect_live',u);}
+function leaveLive(){localStorage.removeItem(KEY);cur='';socket.emit('disconnect_live');$('status-msg').textContent='';show('screen-home');}
 $('form-search').addEventListener('submit',e=>{e.preventDefault();connectTo($('input-username').value);});
-$('btn-back').onclick=()=>{socket.emit('disconnect_live');$('status-msg').textContent='';show('screen-home');};
-$('btn-back-offline').onclick=()=>{$('status-msg').textContent='';show('screen-home');};
+$('btn-back').onclick=leaveLive;
+$('btn-back-offline').onclick=leaveLive;
 $('btn-enter-floating').onclick=()=>{if(window.AndroidOverlay&&window.AndroidOverlay.startOverlay){window.AndroidOverlay.startOverlay(location.origin+location.pathname+'?overlay=1&live='+encodeURIComponent(cur));}};
-$('btn-google').onclick=()=>{$('status-msg').textContent='Configure o Google OAuth no Firebase para ativar o login.';};
-socket.on('connect',()=>{if(autoU)connectTo(autoU);});
-socket.on('live_connected',d=>{cur=d.username;gifts=Array.isArray(d.gifts)?d.gifts:[];comments=Array.isArray(d.comments)?d.comments:[];gCnt=+d.giftsCount||0;cCnt=+d.commentsCount||0;$('live-user').textContent='@'+d.username;$('stat-viewers').textContent=fmt(d.viewers);$('stat-likes').textContent=fmt(d.likes);$('stat-gifts').textContent=fmt(gCnt);$('stat-comments').textContent=fmt(cCnt);$('status-msg').textContent='';show('screen-live');render();});
+socket.on('connect',()=>{const target=cur||autoU;if(target)connectTo(target);});
+socket.on('live_connected',d=>{cur=d.username;localStorage.setItem(KEY,d.username);gifts=Array.isArray(d.gifts)?d.gifts:[];comments=Array.isArray(d.comments)?d.comments:[];gCnt=+d.giftsCount||0;cCnt=+d.commentsCount||0;$('live-user').textContent='@'+d.username;$('stat-viewers').textContent=fmt(d.viewers);$('stat-likes').textContent=fmt(d.likes);$('stat-gifts').textContent=fmt(gCnt);$('stat-comments').textContent=fmt(cCnt);$('status-msg').textContent='';show('screen-live');render();});
 socket.on('live_offline',({username})=>{$('status-msg').textContent='';$('offline-user').textContent='@'+(username||cur);show('screen-offline');});
 socket.on('live_error',({message})=>{$('status-msg').textContent=message||'Erro ao conectar.';});
 socket.on('live_chat',d=>{cCnt++;$('stat-comments').textContent=fmt(cCnt);comments.push(d);if(comments.length>80)comments.shift();render();});
@@ -118,7 +119,7 @@ socket.on('live_member',d=>{comments.push(d);if(comments.length>80)comments.shif
 socket.on('live_gift',d=>{gCnt+=d.qty||1;$('stat-gifts').textContent=fmt(gCnt);gifts.push(d);if(gifts.length>40)gifts.shift();render();});
 socket.on('live_like',d=>{$('stat-likes').textContent=fmt(d.totalLikes);});
 socket.on('live_viewers',d=>{$('stat-viewers').textContent=fmt(d.viewers);});
-socket.on('live_ended',()=>{$('offline-user').textContent='@'+cur;show('screen-offline');});
+socket.on('live_ended',()=>{localStorage.removeItem(KEY);$('offline-user').textContent='@'+cur;show('screen-offline');});
 </script>
 </body>
 </html>
