@@ -130,16 +130,28 @@ io.on('connection', (socket) => {
     activeUsername = username;
     socket.emit('live_checking', { username });
 
-    tiktok = new TikTokLiveConnection(username, {
-      enableExtendedGiftInfo: true,
-      fetchRoomInfoOnConnect: true
-    });
-
     let state = null;
-    try {
-      state = await tiktok.connect();
-    } catch (err) {
-      console.error('[LiveOn] Erro ao conectar em @' + username + ':', err?.message || err);
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        tiktok = new TikTokLiveConnection(username, {
+          enableExtendedGiftInfo: true,
+          fetchRoomInfoOnConnect: true
+        });
+        state = await tiktok.connect();
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        cleanup();
+        if (attempt === 1) {
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+    }
+
+    if (lastErr || !tiktok) {
+      console.error('[LiveOn] Erro ao conectar em @' + username + ':', lastErr?.message || lastErr);
       cleanup();
       socket.emit('live_offline', {
         username,
@@ -248,6 +260,6 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log('LiveOn rodando na porta ' + PORT);
 });
