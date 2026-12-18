@@ -17,17 +17,106 @@ const io = new Server(server, {
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, app: 'LiveOn', connector: 'v2' });
+  res.json({ ok: true, app: 'LiveOn' });
 });
+
+// Cache em memória por @usuario para não zerar ao sair/reabrir ou entrar no Flutuante
+const roomCache = new Map();
+
+function getCacheFor(username, roomId) {
+  const key = String(username || '').toLowerCase();
+  const existing = roomCache.get(key);
+  if (existing && (!roomId || !existing.roomId || String(existing.roomId) === String(roomId))) {
+    if (roomId && !existing.roomId) existing.roomId = String(roomId);
+    return existing;
+  }
+  const fresh = {
+    roomId: roomId ? String(roomId) : null,
+    viewers: 0,
+    likes: 0,
+    giftsCount: 0,
+    commentsCount: 0,
+    gifts: [],
+    comments: [],
+    updatedAt: Date.now()
+  };
+  roomCache.set(key, fresh);
+  return fresh;
+}
+
+function extractUser(data) {
+  const u = data?.user || {};
+  const handle = String(u.displayId || u.uniqueId || data?.uniqueId || '').replace(/^@+/, '').trim();
+  const name = String(u.nickname || data?.nickname || handle || 'Usuário').trim();
+  return { name, handle: handle || '' };
+}
+
+function extractImageUrl(obj) {
+  if (!obj) return '';
+  if (typeof obj === 'string') return obj;
+  if (Array.isArray(obj.urlList) && obj.urlList[0]) return obj.urlList[0];
+  if (Array.isArray(obj.url_list) && obj.url_list[0]) return obj.url_list[0];
+  if (Array.isArray(obj.urls) && obj.urls[0]) return obj.urls[0];
+  if (typeof obj.url === 'string') return obj.url;
+  return '';
+}
+
+function extractGift(data) {
+  const g = data?.gift || {};
+  const ext = data?.extendedGiftInfo || {};
+  const giftName = String(
+    g.name ||
+    ext.name ||
+    data?.giftName ||
+    ('Presente #' + (data?.giftId || g.id || ''))
+  ).trim();
+
+  const giftImage =
+    extractImageUrl(g.image) ||
+    extractImageUrl(g.icon) ||
+    extractImageUrl(ext.image) ||
+    extractImageUrl(ext.icon) ||
+    String(data?.giftPictureUrl || '').trim();
+
+  const giftType = Number(g.type ?? ext.type ?? data?.giftType ?? 0);
+  const qty = Number(data?.repeatCount || data?.comboCount || g.repeatCount || 1) || 1;
+  const repeatEnd = data?.repeatEnd;
+  const isOngoingStreak = giftType === 1 && repeatEnd === false;
+
+  return { giftName, giftImage, qty, isOngoingStreak };
+}
+
+function extractRoomStats(roomInfo) {
+  if (!roomInfo || typeof roomInfo !== 'object') return { viewers: 0, likes: 0 };
+  const stats = roomInfo.stats || {};
+  const viewers = Number(
+    roomInfo.user_count ??
+    roomInfo.userCount ??
+    stats.user_count ??
+    stats.userCount ??
+    0
+  ) || 0;
+  const likes = Number(
+    roomInfo.like_count ??
+    roomInfo.likeCount ??
+    roomInfo.total_like_count ??
+    stats.like_count ??
+    stats.likeCount ??
+    0
+  ) || 0;
+  return { viewers, likes };
+}
 
 io.on('connection', (socket) => {
   let tiktok = null;
+  let activeUsername = '';
 
   function cleanup() {
     if (tiktok) {
       try { tiktok.disconnect(); } catch (_) {}
       tiktok = null;
     }
+    activeUsername = '';
   }
 
   socket.on('connect_live', async (rawUsername) => {
@@ -38,76 +127,119 @@ io.on('connection', (socket) => {
       return;
     }
 
+    activeUsername = username;
     socket.emit('live_checking', { username });
-    console.log('[LiveOn] Conectando em @' + username + '...');
 
     tiktok = new TikTokLiveConnection(username, {
-      processInitialData: false,
-      enableExtendedGiftInfo: true
+      enableExtendedGiftInfo: true,
+      fetchRoomInfoOnConnect: true
     });
 
+    let state = null;
     try {
-      const state = await tiktok.connect();
-      console.log('[LiveOn] Conectado em @' + username + ' roomId=' + (state?.roomId || 'ok'));
-      socket.emit('live_connected', {
-        username,
-        roomId: state?.roomId || null
-      });
+      state = await tiktok.connect();
     } catch (err) {
-      const msg = String(err?.message || err || '');
-      console.error('[LiveOn] Falha em @' + username + ':', msg);
+      console.error('[LiveOn] Erro ao conectar em @' + username + ':', err?.message || err);
       cleanup();
-
-      const lower = msg.toLowerCase();
-      if (lower.includes('offline') || lower.includes("isn't online") || lower.includes('not live')) {
-        socket.emit('live_offline', {
-          username,
-          message: '@' + username + ' não está fazendo live agora.'
-        });
-      } else {
-        socket.emit('live_error', {
-          message: 'Erro ao conectar no TikTok: ' + msg.slice(0, 140)
-        });
-      }
+      socket.emit('live_offline', {
+        username,
+        message: '@' + username + ' não está fazendo live agora.'
+      });
       return;
     }
 
+    const roomId = state?.roomId || tiktok.roomId || null;
+    const cache = getCacheFor(username, roomId);
+
+    // Tenta ler viewers e likes iniciais da live (roomInfo)
+    let roomInfo = state?.roomInfo || tiktok.roomInfo || null;
+    if (!roomInfo && typeof tiktok.fetchRoomInfo === 'function') {
+      try {
+        roomInfo = await tiktok.fetchRoomInfo();
+      } catch (e) {
+        console.warn('[LiveOn] Aviso ao buscar roomInfo:', e?.message || e);
+      }
+    }
+    const initStats = extractRoomStats(roomInfo);
+    if (initStats.viewers > 0) cache.viewers = initStats.viewers;
+    if (initStats.likes > cache.likes) cache.likes = initStats.likes;
+    cache.updatedAt = Date.now();
+
+    socket.emit('live_connected', {
+      username,
+      roomId,
+      viewers: cache.viewers,
+      likes: cache.likes,
+      giftsCount: cache.giftsCount,
+      commentsCount: cache.commentsCount,
+      gifts: cache.gifts,
+      comments: cache.comments
+    });
+
     tiktok.on(WebcastEvent.CHAT, (data) => {
-      socket.emit('live_chat', {
-        user: data.user?.uniqueId || data.uniqueId || data.user?.nickname || data.nickname || 'usuario',
-        text: data.comment || ''
-      });
+      const { name, handle } = extractUser(data);
+      const text = String(data?.content ?? data?.comment ?? '').trim();
+      if (!text) return;
+
+      const msg = { type: 'chat', name, handle, text };
+      cache.commentsCount++;
+      cache.comments.push(msg);
+      if (cache.comments.length > 80) cache.comments.shift();
+      cache.updatedAt = Date.now();
+
+      socket.emit('live_chat', msg);
+    });
+
+    tiktok.on(WebcastEvent.MEMBER, (data) => {
+      const { name, handle } = extractUser(data);
+      const msg = { type: 'member', name, handle };
+      cache.comments.push(msg);
+      if (cache.comments.length > 80) cache.comments.shift();
+      cache.updatedAt = Date.now();
+
+      socket.emit('live_member', msg);
     });
 
     tiktok.on(WebcastEvent.GIFT, (data) => {
-      const giftType = data.giftDetails?.giftType ?? data.giftType;
-      if (giftType === 1 && !data.repeatEnd) return;
-      socket.emit('live_gift', {
-        user: data.user?.uniqueId || data.uniqueId || data.user?.nickname || data.nickname || 'usuario',
-        giftName: data.giftDetails?.giftName || data.giftName || ('Presente #' + (data.giftId || '')),
-        qty: data.repeatCount || 1
-      });
+      const { name, handle } = extractUser(data);
+      const { giftName, giftImage, qty, isOngoingStreak } = extractGift(data);
+      if (isOngoingStreak) return;
+
+      const gift = { name, handle, giftName, giftImage, qty };
+      cache.giftsCount += qty;
+      cache.gifts.push(gift);
+      if (cache.gifts.length > 40) cache.gifts.shift();
+      cache.updatedAt = Date.now();
+
+      socket.emit('live_gift', gift);
     });
 
     tiktok.on(WebcastEvent.LIKE, (data) => {
-      socket.emit('live_like', {
-        totalLikes: data.totalLikeCount || 0
-      });
+      const incomingTotal = Number(data?.totalLikeCount ?? data?.total ?? 0) || 0;
+      const incomingDelta = Number(data?.likeCount ?? data?.count ?? 0) || 0;
+      if (incomingTotal > 0) {
+        cache.likes = Math.max(cache.likes, incomingTotal);
+      } else if (incomingDelta > 0) {
+        cache.likes += incomingDelta;
+      }
+      cache.updatedAt = Date.now();
+
+      socket.emit('live_like', { totalLikes: cache.likes });
     });
 
     tiktok.on(WebcastEvent.ROOM_USER, (data) => {
-      socket.emit('live_viewers', {
-        viewers: data.viewerCount || 0
-      });
+      const v = Number(data?.viewerCount ?? data?.total ?? 0) || 0;
+      if (v >= 0) {
+        cache.viewers = v;
+        cache.updatedAt = Date.now();
+        socket.emit('live_viewers', { viewers: v });
+      }
     });
 
     tiktok.on(WebcastEvent.STREAM_END, () => {
+      roomCache.delete(username.toLowerCase());
       socket.emit('live_ended', { username });
       cleanup();
-    });
-
-    tiktok.on('disconnected', () => {
-      socket.emit('live_ended', { username });
     });
   });
 
@@ -117,6 +249,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log('LiveOn v2 rodando na porta ' + PORT);
+  console.log('LiveOn rodando na porta ' + PORT);
 });
-
