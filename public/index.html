@@ -1,72 +1,67 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#101012">
-<link rel="manifest" href="/manifest.json">
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
 <title>LiveOn</title>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.tailwindcss.com"></script>
 <script src="/socket.io/socket.io.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;font-family:'Plus Jakarta Sans',sans-serif;background:#101012;color:#f4f4f5;min-height:100vh;overflow-x:hidden}
-body.overlay-mode{background:transparent!important}
-.soft-bg{background:radial-gradient(600px circle at 82% 8%,rgba(251,113,133,.08),transparent 60%),#101012}
-.search-pill{background:#1a1a1f;border:1.5px solid #32323a;box-shadow:0 12px 34px -18px rgba(0,0,0,.85)}
-.search-pill:focus-within{border-color:#fb7185;box-shadow:0 0 0 4px rgba(251,113,133,.14)}
-@keyframes pulseSoft{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.18)}}
-.dot-live{animation:pulseSoft 1.5s ease-in-out infinite}
-.thin-scroll::-webkit-scrollbar{width:4px}
-.thin-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:999px}
+  html,body{height:100%;margin:0;background:#101012;color:#f4f4f5;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+  body.overlay-mode{background:transparent!important}
+  .thin-scroll::-webkit-scrollbar{width:3px}
+  .thin-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:99px}
+  @keyframes pulseLive{0%,100%{opacity:1}50%{opacity:.35}}
+  .dot-live{animation:pulseLive 1.4s ease-in-out infinite}
+  /* Modo flutuante compacto estilo PRISM */
+  body.overlay-mode #live-header{padding:6px 10px}
+  body.overlay-mode #stat-comments-wrap{display:none}
+  body.overlay-mode #gifts-section{flex:0 0 auto;min-height:0;border-bottom:none;background:transparent;padding:6px 8px 2px}
+  body.overlay-mode #gifts-title,body.overlay-mode #comments-title{display:none}
+  body.overlay-mode #gifts-list{padding:0;overflow:visible}
+  body.overlay-mode #comments-list{padding:4px 10px 6px}
 </style>
 </head>
-<body class="soft-bg text-zinc-100 antialiased">
-<div id="screen-home" class="min-h-screen flex flex-col max-w-xl w-full mx-auto px-6 py-7">
-  <header class="w-full">
-    <div class="flex items-center gap-2.5 pb-4">
-      <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">LiveOn</h1>
-    </div>
-    <div class="h-px w-full bg-zinc-800"></div>
-  </header>
-  <main class="flex-1 flex flex-col items-center justify-center py-12">
-    <div class="w-full max-w-md">
-      <h2 class="text-2xl sm:text-[28px] font-bold tracking-tight text-white leading-tight">Acompanhe sua live sem perder nenhum comentário.</h2>
-      <p class="text-sm text-zinc-400 mt-2 mb-7 leading-relaxed">Digite seu arroba do TikTok para abrir o chat e os presentes em tempo real.</p>
-      <form id="form-search" class="w-full" onsubmit="return false">
-        <div class="search-pill rounded-full px-4 py-2.5 flex items-center gap-2.5">
-          <svg class="w-5 h-5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
-          <span class="text-lg font-bold text-rose-400 select-none">@</span>
-          <input id="input-username" type="text" placeholder="seu arroba do TikTok" autocomplete="off" autocapitalize="none" class="w-full bg-transparent text-white placeholder-zinc-500 text-base font-medium focus:outline-none min-w-0"/>
-          <button id="btn-go" type="submit" class="shrink-0 w-10 h-10 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 flex items-center justify-center"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
-        </div>
-        <p id="status-msg" class="text-xs text-center text-zinc-400 mt-3"></p>
-      </form>
-    </div>
+<body class="antialiased select-none">
+<div id="screen-home" class="h-full flex flex-col bg-[#101012]">
+  <header class="px-5 pt-5 pb-3 border-b border-zinc-800/80"><span class="text-xl font-bold tracking-tight text-white">LiveOn</span></header>
+  <main class="flex-1 flex flex-col justify-center px-6 pb-16 max-w-md w-full mx-auto">
+    <h1 class="text-3xl font-bold text-white leading-tight mb-2">Acompanhe sua live sem perder nenhum comentário.</h1>
+    <p class="text-sm text-zinc-400 mb-7">Digite seu arroba do TikTok para abrir o chat e os presentes em tempo real.</p>
+    <form id="form-search" onsubmit="return false" class="flex items-center gap-2 bg-zinc-900/90 border border-zinc-700/80 rounded-full px-4 py-2.5 focus-within:border-zinc-500">
+      <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+      <span class="text-rose-400 font-semibold text-base">@</span>
+      <input id="input-username" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="seu arroba do TikTok" class="flex-1 bg-transparent text-white text-sm outline-none placeholder:text-zinc-500"/>
+      <button type="submit" class="w-9 h-9 rounded-full bg-white text-zinc-950 font-bold flex items-center justify-center shrink-0">→</button>
+    </form>
+    <p id="status-msg" class="text-xs text-zinc-400 mt-3 min-h-[16px] text-center"></p>
   </main>
 </div>
-<div id="screen-offline" class="hidden min-h-screen flex flex-col items-center justify-center px-6 py-10 max-w-sm w-full mx-auto text-center">
-  <div class="w-full rounded-3xl bg-zinc-900/90 border border-zinc-800 px-6 py-8 flex flex-col items-center">
-    <div class="w-16 h-16 rounded-full bg-rose-500/15 border border-rose-500/35 flex items-center justify-center mb-4"><svg class="w-8 h-8 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v5m0 4h.01"/><circle cx="12" cy="12" r="9" stroke-width="2"/></svg></div>
-    <h2 class="text-lg font-bold text-white">Live não encontrada</h2>
-    <p id="offline-user" class="text-sm text-zinc-300 font-semibold mt-1.5">@usuario</p>
-    <button id="btn-back-offline" type="button" class="mt-6 w-full py-2.5 px-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-sm font-semibold">Voltar</button>
+
+<div id="screen-offline" class="hidden h-full flex flex-col items-center justify-center bg-[#101012] px-6 text-center">
+  <div class="w-16 h-16 rounded-full bg-rose-500/15 border border-rose-500/40 flex items-center justify-center mb-4">
+    <svg class="w-8 h-8 text-rose-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v5m0 4h.01"/></svg>
   </div>
+  <h2 class="text-xl font-bold text-white mb-1">Live não encontrada</h2>
+  <p id="offline-user" class="text-sm text-zinc-400 mb-6">@usuario</p>
+  <button id="btn-back-offline" type="button" class="px-6 py-2.5 rounded-full bg-zinc-900 border border-zinc-700 text-sm font-semibold text-white">Voltar</button>
 </div>
-<div id="screen-live" class="hidden flex flex-col h-screen max-w-md w-full mx-auto overflow-hidden bg-[#121215]">
-  <header class="px-3.5 pt-3 pb-2.5 border-b border-zinc-800/80 shrink-0">
+
+<div id="screen-live" class="hidden h-full flex flex-col bg-[#121215]">
+  <header id="live-header" class="px-3 py-2 border-b border-zinc-800/80 bg-zinc-950/60 shrink-0">
     <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
         <button id="btn-back" type="button" class="w-8 h-8 rounded-full bg-zinc-900 flex items-center justify-center text-zinc-300 shrink-0">←</button>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 dot-live"></span><span id="live-user" class="text-sm font-bold text-white truncate">@usuario</span></div>
-          <div class="flex items-center gap-3 text-[11px] text-zinc-400 tabular-nums mt-0.5">
+        <div id="live-meta" class="min-w-0 flex items-center flex-wrap gap-x-2.5 gap-y-0.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-[9px] font-bold text-rose-400 tracking-wide flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 dot-live"></span>LIVE</span>
+            <span id="live-user" class="text-xs font-bold text-white truncate">@usuario</span>
+          </div>
+          <div class="flex items-center gap-2.5 text-[11px] text-zinc-400 tabular-nums shrink-0">
             <span>👁 <strong id="stat-viewers" class="text-zinc-200">0</strong></span>
             <span>🎁 <strong id="stat-gifts" class="text-amber-300">0</strong></span>
             <span>♥ <strong id="stat-likes" class="text-rose-300">0</strong></span>
-            <span>💬 <strong id="stat-comments" class="text-zinc-200">0</strong></span>
+            <span id="stat-comments-wrap">💬 <strong id="stat-comments" class="text-zinc-200">0</strong></span>
           </div>
         </div>
       </div>
@@ -74,37 +69,75 @@ body.overlay-mode{background:transparent!important}
     </div>
   </header>
   <main class="flex-1 flex flex-col min-h-0">
-    <section class="flex-[0.32] min-h-[96px] flex flex-col border-b border-zinc-800/80 bg-zinc-950/35">
-      <div class="px-3 py-1.5 text-[11px] font-semibold text-zinc-400">Presentes</div>
+    <section id="gifts-section" class="flex-[0.30] min-h-[84px] flex flex-col border-b border-zinc-800/80 bg-zinc-950/35">
+      <div id="gifts-title" class="px-3 py-1.5 text-[11px] font-semibold text-zinc-400">Presentes</div>
       <div id="gifts-list" class="thin-scroll flex-1 overflow-y-auto px-3 pb-2 space-y-1.5"></div>
     </section>
-    <section class="flex-[0.68] min-h-[160px] flex flex-col">
-      <div class="px-3 py-1.5 text-[11px] font-semibold text-zinc-400">Comentários</div>
-      <div id="comments-list" class="thin-scroll flex-1 overflow-y-auto px-3 pb-3 space-y-1.5"></div>
+    <section class="flex-1 min-h-[80px] flex flex-col">
+      <div id="comments-title" class="px-3 py-1.5 text-[11px] font-semibold text-zinc-400">Comentários</div>
+      <div id="comments-list" class="thin-scroll flex-1 overflow-y-auto px-3 pb-3 space-y-1"></div>
     </section>
   </main>
 </div>
+
 <script>
 const p=new URLSearchParams(location.search),ov=p.get('overlay')==='1',KEY='liveon_active_user';
 const autoU=p.get('live')||localStorage.getItem(KEY)||'';
 const socket=io();
-let cur='',gifts=[],comments=[],gCnt=0,cCnt=0;
+let cur=autoU,gifts=[],comments=[],gCnt=0,cCnt=0;
 const $=id=>document.getElementById(id);
-if(ov){document.body.classList.add('overlay-mode');$('btn-back').classList.add('hidden');$('btn-enter-floating').classList.add('hidden');$('screen-live').classList.replace('bg-[#121215]','bg-transparent');}
-const GS={rose:['🌹','#fb7185','rgba(244,63,94,.18)','rgba(251,113,133,.4)'],rosa:['🌹','#fb7185','rgba(244,63,94,.18)','rgba(251,113,133,.4)'],tiktok:['🎵','#2dd4bf','rgba(20,184,166,.18)','rgba(45,212,191,.4)'],'finger heart':['🫰','#f472b6','rgba(236,72,153,.18)','rgba(244,114,182,.4)'],'ice cream':['🍦','#38bdf8','rgba(14,165,233,.18)','rgba(56,189,248,.4)'],perfume:['💐','#e879f9','rgba(217,70,239,.18)','rgba(232,121,249,.4)'],galaxy:['🌌','#818cf8','rgba(99,102,241,.22)','rgba(129,140,248,.42)'],lion:['🦁','#fb923c','rgba(249,115,22,.22)','rgba(251,146,60,.45)']};
-const gSt=n=>{const k=String(n||'').toLowerCase();for(const key in GS)if(k.includes(key))return GS[key];return['🎁','#fbbf24','rgba(245,158,11,.18)','rgba(251,191,36,.42)'];};
+const GS={rose:['🌹','#fb7185','rgba(244,63,94,.22)','rgba(251,113,133,.5)'],rosa:['🌹','#fb7185','rgba(244,63,94,.22)','rgba(251,113,133,.5)'],tiktok:['🎵','#2dd4bf','rgba(20,184,166,.2)','rgba(45,212,191,.45)'],'finger heart':['🫰','#f472b6','rgba(236,72,153,.2)','rgba(244,114,182,.45)'],'ice cream':['🍦','#38bdf8','rgba(14,165,233,.2)','rgba(56,189,248,.45)'],perfume:['💐','#e879f9','rgba(217,70,239,.2)','rgba(232,121,249,.45)'],galaxy:['🌌','#818cf8','rgba(99,102,241,.22)','rgba(129,140,248,.45)'],lion:['🦁','#fb923c','rgba(249,115,22,.22)','rgba(251,146,60,.48)']};
+const gSt=n=>{const k=String(n||'').toLowerCase();for(const key in GS)if(k.includes(key))return GS[key];return['🎁','#fbbf24','rgba(245,158,11,.2)','rgba(251,191,36,.45)'];};
 const esc=s=>{const d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML;};
 const fmt=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(1).replace('.0','')+'M':n>=1e4?(n/1e3).toFixed(1).replace('.0','')+'k':n.toLocaleString('pt-BR');};
 const show=id=>['screen-home','screen-offline','screen-live'].forEach(s=>$(s).classList.toggle('hidden',s!==id));
+
+if(ov){
+  document.body.classList.add('overlay-mode');
+  $('btn-back').classList.add('hidden');
+  $('btn-enter-floating').classList.add('hidden');
+  $('screen-live').classList.replace('bg-[#121215]','bg-transparent');
+  // Entra direto na tela da live no flutuante (sem piscar tela inicial)
+  if(autoU){
+    $('live-user').textContent='@'+autoU;
+    show('screen-live');
+  }
+}
+
+function giftRow(g,compact){
+  const[em,cl,bg,bd]=gSt(g.giftName);
+  const who=g.handle?'@'+esc(g.handle):esc(g.name||'Usuário');
+  const sz=compact?'w-5 h-5':'w-6 h-6';
+  const im=g.giftImage?'<img src="'+esc(g.giftImage)+'" class="'+sz+' object-contain shrink-0" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline\'"/><span style="display:none">'+em+'</span>':'<span class="'+(compact?'text-sm':'text-base')+' leading-none">'+em+'</span>';
+  const pad=compact?'px-2.5 py-1.5':'px-2.5 py-1.5';
+  return'<div class="flex items-center gap-2 rounded-xl '+pad+'" style="background:'+bg+';border:1px solid '+bd+'">'+im+'<div class="min-w-0 flex-1 text-xs leading-tight truncate"><strong class="text-white">'+who+'</strong> <span class="text-zinc-200">enviou</span> <strong style="color:'+cl+'">'+esc(g.giftName)+'</strong></div><strong class="text-xs font-bold shrink-0" style="color:'+cl+'">x'+(g.qty||1)+'</strong></div>';
+}
+
 function render(){
   const gEl=$('gifts-list');
-  gEl.innerHTML=gifts.length?gifts.map(g=>{const[em,cl,bg,bd]=gSt(g.giftName),who=g.handle?'@'+esc(g.handle):esc(g.name||'Usuário');const im=g.giftImage?'<img src="'+esc(g.giftImage)+'" class="w-6 h-6 object-contain shrink-0" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline\'"/><span style="display:none">'+em+'</span>':'<span class="text-base leading-none">'+em+'</span>';return'<div class="flex items-center gap-2 rounded-xl px-2.5 py-1.5" style="background:'+bg+';border:1px solid '+bd+'">'+im+'<div class="min-w-0 flex-1 text-xs leading-tight"><strong class="text-white">'+who+'</strong> enviou <strong style="color:'+cl+'">'+esc(g.giftName)+'</strong></div><strong class="text-xs shrink-0" style="color:'+cl+'">×'+(g.qty||1)+'</strong></div>';}).join(''):'<p class="text-[11px] text-zinc-500 py-3 text-center">Os presentes aparecerão aqui</p>';
-  gEl.scrollTop=gEl.scrollHeight;
+  if(ov){
+    gEl.innerHTML=gifts.length?giftRow(gifts[gifts.length-1],true):'';
+  }else{
+    gEl.innerHTML=gifts.length?gifts.map(g=>giftRow(g,false)).join(''):'<p class="text-[11px] text-zinc-500 py-3 text-center">Os presentes aparecerão aqui</p>';
+    gEl.scrollTop=gEl.scrollHeight;
+  }
   const cEl=$('comments-list');
-  cEl.innerHTML=comments.length?comments.map(c=>{if(c.type==='member'){return'<div class="text-xs text-zinc-400 leading-snug"><span class="text-emerald-400 font-semibold">•</span> <span class="font-medium text-zinc-300">'+esc(c.name||'Alguém')+'</span>'+(c.handle?' <span class="text-zinc-500">@'+esc(c.handle)+'</span>':'')+' entrou na live</div>';}return'<div class="text-[14px] leading-snug break-words"><span class="font-bold text-rose-300">'+esc(c.name||'Usuário')+'</span>'+(c.handle?' <span class="text-xs text-zinc-400 font-normal">@'+esc(c.handle)+'</span>':'')+': <span class="text-white">'+esc(c.text||'')+'</span></div>';}).join(''):'<p class="text-[11px] text-zinc-500 py-4 text-center">As mensagens aparecerão aqui</p>';
+  const fs=ov?'text-[12.5px]':'text-[14px]';
+  cEl.innerHTML=comments.length?comments.map(c=>{
+    if(c.type==='member')return'<div class="'+(ov?'text-[11px]':'text-xs')+' text-zinc-400 leading-snug"><span class="text-emerald-400 font-semibold">•</span> <span class="text-zinc-300">'+esc(c.name||'Alguém')+'</span> entrou na live</div>';
+    return'<div class="'+fs+' leading-snug break-words"><span class="font-bold text-rose-300">'+esc(c.name||'Usuário')+'</span>'+(c.handle&&!ov?' <span class="text-xs text-zinc-400 font-normal">@'+esc(c.handle)+'</span>':'')+': <span class="text-white">'+esc(c.text||'')+'</span></div>';
+  }).join(''):'<p class="text-[11px] text-zinc-500 py-3 text-center">'+(ov?'Conectando...':'As mensagens aparecerão aqui')+'</p>';
   cEl.scrollTop=cEl.scrollHeight;
 }
-function connectTo(raw){const u=String(raw||'').trim().replace(/^@+/,'').replace(/\s+/g,'');if(!u)return;cur=u;localStorage.setItem(KEY,u);$('status-msg').textContent='Procurando @'+u+'...';socket.emit('connect_live',u);}
+
+function connectTo(raw){
+  const u=String(raw||'').trim().replace(/^@+/,'').replace(/\s+/g,'');
+  if(!u)return;
+  cur=u;localStorage.setItem(KEY,u);
+  if(ov){$('live-user').textContent='@'+u;show('screen-live');}
+  else $('status-msg').textContent='Procurando @'+u+'...';
+  socket.emit('connect_live',u);
+}
 function leaveLive(){localStorage.removeItem(KEY);cur='';socket.emit('disconnect_live');$('status-msg').textContent='';show('screen-home');}
 $('form-search').addEventListener('submit',e=>{e.preventDefault();connectTo($('input-username').value);});
 $('btn-back').onclick=leaveLive;
